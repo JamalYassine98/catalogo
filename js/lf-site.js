@@ -25,7 +25,8 @@
   function brutoD(){return Object.keys(st.cart).reduce(function(a,k){return a+st.cart[k]*LFI.pv(find(k).n)},0)}
   /* Cupons (S174, aprovado 11/11/2026): 1 código por compra; não vale em peça em OFERTA ("ya tiene su mejor precio");
      em cada peça vale no máximo o % que o app liberou (cmx: nunca abaixo do piso). */
-  st.cup=lsG('lf_cup',null);
+  /* o cupom guardado no aparelho só volta a valer quando a nuvem o confirma de novo nesta visita (cupReconfere, no começo) */
+  st.cup=null;st._cupG=lsG('lf_cup',null);
   /* S192 (12/11): transportadoras do Delivery (só Paraguai). Preço e disponibilidade vêm do app (config/site.fretes = {id:{p:G$,off:true}});
      sem preço = frete pago na entrega. A escolha (Delivery + transportadora + endereço) fica salva para a próxima compra. */
   var TRANSP=[{id:'pya',n:'PedidosYa Envíos',t:'em até 60 min'},{id:'bolt',n:'Bolt Envío',t:'em até 60 min'},{id:'tiemsa',n:'Tiemsa',t:'1 a 2 dias úteis'},{id:'mcg',n:'MCGroup',t:'1 a 2 dias úteis'}];
@@ -657,7 +658,7 @@
     document.body.appendChild(e);var f=e.querySelector('[data-cadfin]');if(f)f.focus()}
   document.addEventListener('click',function(e){
     var qb=e.target.closest('[data-pq]');
-    if(qb){var by=qb.closest('.buy'),pr=find(prodRef);if(!by||!pr)return;var q=Math.max(1,Math.min(99,(+by.getAttribute('data-q')||1)+(+qb.getAttribute('data-pq'))));by.setAttribute('data-q',q);var n=by.querySelector('[data-pqn]');if(n)n.textContent=q;by.querySelectorAll('[data-ptot]').forEach(function(x){x.textContent=(x.classList.contains('bt')?' · ':'')+fmtL(pr,q)});return}
+    if(qb){var by=qb.closest('.buy'),pr=find(prodRef);if(!by||!pr)return;var q=Math.max(1,Math.min(livreCor(pr,st.cor[pr.ref])||1,(+by.getAttribute('data-q')||1)+(+qb.getAttribute('data-pq'))));by.setAttribute('data-q',q);var n=by.querySelector('[data-pqn]');if(n)n.textContent=q;by.querySelectorAll('[data-ptot]').forEach(function(x){x.textContent=(x.classList.contains('bt')?' · ':'')+fmtL(pr,q)});return}
     var dm=e.target.closest('[data-pdm]');
     if(dm){var d=dm.closest('.pdesc');d.classList.toggle('open');dm.textContent=LFI.tr(d.classList.contains('open')?'Ver menos':'Ver mais')}});
   function addDlgClose(){var o=$('cad');if(o)o.remove()}
@@ -668,7 +669,7 @@
   function add(ref,fromEl,q){
     var p=find(ref);if(!p)return;
     if(p.aviso==='Esgotado'){message('avise',ref);return}
-    st.cart[ref]=(st.cart[ref]||0)+(q||1);drawBag();if(fromEl)fly(fromEl,ref);else pop();setTimeout(function(){toast('Adicionado ao carrinho','Ver carrinho')},fromEl?600:0)}
+    var mx=livreCor(p,st.cor[ref]),ja=st.cart[ref]||0;if(ja>=mx){bag();return}st.cart[ref]=Math.min(mx,ja+(q||1));drawBag();if(fromEl)fly(fromEl,ref);else pop();setTimeout(function(){toast('Adicionado ao carrinho','Ver carrinho')},fromEl?600:0)}
 
   /* janelas */
   function layer(html,cls){
@@ -1088,7 +1089,7 @@
     if(re){var sc=document.querySelector('#layer .scrim'),top=sc?sc.scrollTop:0}
     prodNext=true;
     var TR='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>';
-    var items=ks.map(function(k){var p=find(k);return '<div class="ci"><div class="cimg">'+vis(p)+'</div><div class="cit"><small>'+p.ref+'</small><b>'+esc(p.nome)+'</b>'+'<div class="pu"><span>'+fmtL(p,1)+'</span> <span>'+LFI.tr('por unidade')+'</span></div>'+'</div><div class="cif"><div class="cia"><div class="qty"><button data-dec="'+k+'" aria-label="Menos"'+(st.cart[k]<=1?' disabled aria-disabled="true"':'')+'>−</button><span>'+st.cart[k]+'</span><button data-inc="'+k+'" aria-label="Mais">+</button></div><button type="button" class="crl" data-rm="'+k+'">'+LFI.tr('Remover')+'</button></div><div class="cis"><small>'+LFI.tr('Subtotal')+'</small><div class="pr">'+fmtL(p,st.cart[k])+'</div></div></div><button class="crm" data-rm="'+k+'" aria-label="Remover"><span class="crx">×</span></button></div>'}).join('');
+    var items=ks.map(function(k){var p=find(k);return '<div class="ci"><div class="cimg">'+vis(p)+'</div><div class="cit"><small>'+p.ref+'</small><b>'+esc(p.nome)+'</b>'+'<div class="pu"><span>'+fmtL(p,1)+'</span> <span>'+LFI.tr('por unidade')+'</span></div>'+'</div><div class="cif"><div class="cia"><div class="qty"><button data-dec="'+k+'" aria-label="Menos"'+(st.cart[k]<=1?' disabled aria-disabled="true"':'')+'>−</button><span>'+st.cart[k]+'</span><button data-inc="'+k+'" aria-label="Mais"'+(st.cart[k]>=livreCor(p,st.cor[k])?' disabled aria-disabled="true"':'')+'>+</button></div><button type="button" class="crl" data-rm="'+k+'">'+LFI.tr('Remover')+'</button></div><div class="cis"><small>'+LFI.tr('Subtotal')+'</small><div class="pr">'+fmtL(p,st.cart[k])+'</div></div></div><button class="crm" data-rm="'+k+'" aria-label="Remover"><span class="crx">×</span></button></div>'}).join('');
     var es=window.LFI&&LFI.lang==='es',cnt=nq+(es?(nq===1?' artículo':' artículos'):(nq===1?' item':' itens'));
     var ste=ks.length>0&&lg?(st.step==='ent'||st.step==='pag'?st.step:''):'',dd=!!ste,cnow=dd?contaNorm(getConta()):null,entD=st.ent==='delivery';
     var sum='<div class="cs"><h3 class="cs-h">'+LFI.tr(dd?'Seu pedido':'Resumo')+'</h3>'+
@@ -2582,7 +2583,7 @@
     else if(d.open){product(d.open)}
     else if(d.add){add(d.add,t.closest('.card').querySelector('.ph'))}
     else if(d.addm){var qp=find(d.addm),qi=st.cor[d.addm]||0;if(qp&&qp.lib&&qp.qs&&qp.qs[qi]===0){toast('Essa cor está esgotada. Escolha outra cor.');return}var ph=t.closest('.modal').querySelector('.big');var p=find(d.addm);if(p.aviso==='Esgotado'){closeLayer();add(d.addm,ph);try{var ca=getConta();if(ca&&ca.tel&&ca.nome)pkEnviar({tipo:'avise',ref:p.ref,nome:ca.nome,tel:ca.tel,pais:ca.pais||'',ts:Date.now()},'av'+p.ref+'-'+String(ca.tel).replace(/\D/g,'')).then(function(){toast('Vamos te avisar quando chegar')},function(){})}catch(e){}}else{var bq=t.closest('.modal').querySelector('.buy');addDlg(p,ph,bq?+bq.getAttribute('data-q'):1)}}
-    else if(d.inc){st.cart[d.inc]++;drawBag();bag(1)}
+    else if(d.inc){if(st.cart[d.inc]>=livreCor(find(d.inc),st.cor[d.inc]))return;st.cart[d.inc]++;drawBag();bag(1)}
     else if(d.dec){if(st.cart[d.dec]<=1)return;st.cart[d.dec]--;drawBag();bag(1)}
     else if(d.rm){delete st.cart[d.rm];drawBag();bag(1)}
     else if(t.hasAttribute('data-send')){enviarPedido()}
@@ -3368,18 +3369,20 @@
     if(fo)redraw()})})}
   /* reservas em tempo real: a lista pública estoque/<ref> só existe enquanto há peça reservada */
   var EST=null,ESTT=0,ESTAG=0,ESTRD=0;
+  /* reservas vivas desta peça, por nome de cor (estoque/<ref> só existe enquanto há peça reservada) */
+  function resCor(p){var d=EST&&EST[p.ref],rs={},t=0;if(!d||CFG.reserva!==true)return {c:rs,t:0};var agora=Date.now()+ESTRD;
+    Object.keys(d.res||{}).forEach(function(k){var r=d.res[k];if(!r||!(r.pago===true||+r.exp>agora))return;var c=String(r.cor||'').toLowerCase();rs[c]=(rs[c]||0)+(+r.q||0);t+=(+r.q||0)});return {c:rs,t:t}}
+  /* quantas unidades da cor i ainda podem ir para a sacola: o estoque da cor menos o que está reservado. Um lugar só: página, sacola e "+" */
+  function livreCor(p,i){if(!p||p.aviso==='Esgotado')return 0;var qs=Array.isArray(p.qs)&&p.qs.length?p.qs:(p.est!=null?[+p.est||0]:null);if(!qs)return 99;
+    i=+i||0;var r=resCor(p).c[String((p.cn&&p.cn[i])||'').toLowerCase()]||0;return Math.max(0,(+qs[i]||0)-r)}
   function aplicaEst(){
     var ch=false;
     P.forEach(function(p){
-      var d=EST&&EST[p.ref],tinha=!!p.esgRes;
+      var tinha=!!p.esgRes;
       if(p.esgRes){p.aviso=p._av0||'';p.esgRes=false}
-      p.rv=0;
-      if(d&&CFG.reserva===true&&p.aviso!=='Esgotado'){
-        var agora=Date.now()+ESTRD,cn=(p.cores&&p.cores.length)?p.cores.length:1,qs=Array.isArray(p.qs)&&p.qs.length?p.qs:[+p.est||0],tot=0,livre=0;
-        var rs={};Object.keys(d.res||{}).forEach(function(k){var r=d.res[k];if(!r||!(r.pago===true||+r.exp>agora))return;var c=String(r.cor||'').toLowerCase();rs[c]=(rs[c]||0)+(+r.q||0);p.rv+=(+r.q||0)});
-        if(p.rv&&qs){for(var i=0;i<qs.length;i++){var nm=String((p.cn&&p.cn[i])||'').toLowerCase();var disp=(+qs[i]||0)-(rs[nm]||0);if(disp>0)livre+=disp}
-          if(livre<=0){p._av0=p.aviso;p.aviso='Esgotado';p.esgRes=true}}
-      }
+      p.rv=resCor(p).t;
+      if(p.rv&&p.aviso!=='Esgotado'){var cn=Array.isArray(p.qs)&&p.qs.length?p.qs.length:1,livre=0;for(var i=0;i<cn;i++)livre+=livreCor(p,i);
+        if(livre<=0){p._av0=p.aviso;p.aviso='Esgotado';p.esgRes=true}}
       if(tinha!==!!p.esgRes)ch=true});
     if(ch){drawGrid();var pg=document.querySelector('.pgm');if(pg&&pg.getAttribute('data-ref')){}}}
   function syncEstoque(){
@@ -4730,13 +4733,19 @@ function filSet(lado,ang,L,vis,bd){bd=Math.round((bd||0)/2)*2;/* S426: dobra em 
   (function(){
     var OURO='#8a6a33';
     /* ---------- cartões do cliente (os mesmos de Minha conta › Cartões) ---------- */
-    st.cards=lsG('lf_cards',null);if(st.cards&&!logado())st.cards=null;
+    st.cards=null; /* os cartões vêm só da nuvem, nesta visita (o aparelho não guarda cartão) */
     st.pres=lsG('lf_pres',null);
-    function cardsCarrega(forca){if(!logado()){st.cards=null;lsS('lf_cards',null);return Promise.resolve(null)}
+    /* o cupom que ficou no aparelho: vale de novo só se a nuvem confirmar (está nos cartões dela ou o código confere).
+       O de boas-vindas acabou (17/11). Sem internet ele fica guardado, sem desconto, e é conferido na próxima visita. */
+    function cupReconfere(pc){var c=st._cupG;st._cupG=null;if(!c||!c.cod||c.tipo==='bv'){lsS('lf_cup',null);return}
+      var volta=function(x){if(st.cup||!x)return;cupGuarda(x);if(c.auto){st.cup.auto=1;lsS('lf_cup',st.cup)}try{drawBag()}catch(_){}};
+      pc.then(function(){var x=((st.cards&&st.cards.L)||[]).filter(function(k){return k.cod===c.cod})[0];if(x)return volta(x);var a=getConta()||{};
+        return cupFn({acao:'ver',cod:c.cod,tel:a.tel||'',email:a.email||(sessG()||{}).email||''}).then(function(j){if(j&&j.ok)volta(j.cupom);else if(j&&j.motivo&&j.motivo!=='sessao'&&!st.cup)lsS('lf_cup',null)})}).catch(function(){})}
+    function cardsCarrega(forca){if(!logado()){st.cards=null;return Promise.resolve(null)}
       if(!forca&&st.cards&&Date.now()-(st.cards.ts||0)<10*60000)return Promise.resolve(st.cards);
       return cupFn({acao:'meus'}).then(function(j){if(!j||!j.ok)return null;
         st.cards={ts:Date.now(),L:(j.cupons||[]).filter(function(c){return c.estado==='ok'&&!c.usado&&c.tipo!=='am'&&c.tipo!=='bv'}),vip:+j.vip||0,escada:j.escada||null,nome:j.nome||''};
-        lsS('lf_cards',st.cards);try{excPinta()}catch(_){}return st.cards},function(){return null})}
+        try{excPinta()}catch(_){}return st.cards},function(){return null})}
     window.__lfCards=cardsCarrega;
     function ehVip(){return !!(st.cards&&st.cards.vip)}
     function meusCards(){var L=((st.cards&&st.cards.L)||[]).slice();if(st.cup&&st.cup.tipo==='ev'&&!L.some(function(x){return x.cod===st.cup.cod}))L.unshift(st.cup);return L}
@@ -4908,7 +4917,7 @@ function filSet(lado,ang,L,vis,bd){bd=Math.round((bd||0)/2)*2;/* S426: dobra em 
     /* ---------- Minha conta › Cartões (61i + 66g + 68g + 73f) ---------- */
     mtjCarrega=function(){var b=document.getElementById('mtj');if(!b)return;cupFn({acao:'meus'}).then(function(j){var b2=document.getElementById('mtj');if(!b2)return;
       if(!j||!j.ok){b2.innerHTML='<div class="note">'+LFI.tr(j&&j.motivo==='sessao'?'Sua sessão terminou. Entre de novo para ver seus cartões.':'Não deu para carregar seus cartões agora.')+'</div>';return}
-      st.cards={ts:Date.now(),L:(j.cupons||[]).filter(function(c){return c.estado==='ok'&&!c.usado&&c.tipo!=='am'&&c.tipo!=='bv'}),vip:+j.vip||0,escada:j.escada||null,nome:j.nome||''};lsS('lf_cards',st.cards);
+      st.cards={ts:Date.now(),L:(j.cupons||[]).filter(function(c){return c.estado==='ok'&&!c.usado&&c.tipo!=='am'&&c.tipo!=='bv'}),vip:+j.vip||0,escada:j.escada||null,nome:j.nome||''};
       var L=j.cupons||[];st._mtj=L;var nomeC=String(j.nome||(getConta()||{}).nome||'').toUpperCase(),am=L.filter(function(c){return c.tipo==='am'&&c.estado==='ok'})[0],P2=L.filter(function(c){return c.tipo!=='am'&&c.tipo!=='bv'});
       var uso=excCard(),em=uso&&P2.some(function(c){return c.cod===uso.cod})?uso.cod:'';P2.sort(function(a,b){return (b.cod===em)-(a.cod===em)});
       var h=P2.length?P2.map(function(c){var podeU=c.estado==='ok'&&!c.usado,est=c.usado||c.estado==='usado'?LFI.tr('Usado'):c.cod===em?LFI.tr('Em uso na aba Exclusivo'):c.estado==='ok'?LFI.tr('Disponível'):c.estado==='vencido'?LFI.tr('Vencido'):c.estado==='cedo'?LFI.tr('Ainda não começou'):LFI.tr('Indisponível');
@@ -4936,9 +4945,10 @@ function filSet(lado,ang,L,vis,bd){bd=Math.round((bd||0)/2)*2;/* S426: dobra em 
         var f=document.activeElement;if(k>80&&f&&/INPUT|TEXTAREA|SELECT/.test(f.tagName)&&f.closest('#layer')){try{f.scrollIntoView({block:'center'})}catch(_){}}};visualViewport.addEventListener('resize',kb);visualViewport.addEventListener('scroll',kb)}
 
     /* ---------- começa ---------- */
-    if(st.cup&&st.cup.tipo==='bv')cupTira(); /* o cupom de boas-vindas acabou (17/11) */
-    if(logado())cardsCarrega().then(function(){try{if($('home'))homeDraw()}catch(_){}});
-    if(typeof contaBtn==='function'){var _cb9=contaBtn;contaBtn=function(){var r=_cb9.apply(this,arguments);try{if(logado()&&!st.cards)cardsCarrega(true).then(function(){try{if($('home'))homeDraw()}catch(_){}});else{st.cards=null;lsS('lf_cards',null)}}catch(_){}return r}}
+    var pc=logado()?cardsCarrega():Promise.resolve(null);
+    pc.then(function(){try{if($('home'))homeDraw()}catch(_){}});
+    cupReconfere(pc);
+    if(typeof contaBtn==='function'){var _cb9=contaBtn;contaBtn=function(){var r=_cb9.apply(this,arguments);try{if(logado()&&!st.cards)cardsCarrega(true).then(function(){try{if($('home'))homeDraw()}catch(_){}});else st.cards=null}catch(_){}return r}}
   })();
 
 
